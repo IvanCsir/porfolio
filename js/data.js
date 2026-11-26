@@ -7,9 +7,9 @@
  */
 window.PORTFOLIO = {
   name: "Iván",
-  fullName: "Iván Apellido",
-  initials: "IA",
-  role: "Desarrollador Full Stack",
+  fullName: "Iván Freiberg",
+  initials: "IF",
+  role: "Ingeniero en Informática",
   location: "Mendoza, Argentina",
 
   // Letras pintadas en las tribunas
