@@ -150,10 +150,12 @@
     el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
   }
 
+
+  // Reloj del partido: un minuto cada 4 segundos
   const t0 = performance.now();
   setInterval(() => {
     const m = Math.floor((performance.now() - t0) / 4000);
-    $("#sb-clock").textContent = m > 90 ? `90+${m - 90}'` : `${m}'`;
+    $("#sb-clock").textContent = m > 90 ? `90+${m - 90}′` : `${m}′`;
   }, 1000);
 
   /* ---------------- Toast / banner ---------------- */
@@ -251,8 +253,18 @@
   };
 
   /* ---------------- Controles ---------------- */
+  // Menú ☰: secciones y opciones
+  const menu = $("#menu"), menuBtn = $("#btn-menu");
+  function setMenu(open) {
+    menu.hidden = !open;
+    menuBtn.setAttribute("aria-expanded", String(open));
+    menuBtn.textContent = open ? "✕" : "☰";
+  }
+  menuBtn.addEventListener("click", (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== menuBtn) setMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) setMenu(false); });
   document.querySelectorAll("[data-go]").forEach((b) =>
-    b.addEventListener("click", () => listeners.go.forEach((f) => f(b.dataset.go)))
+    b.addEventListener("click", () => { setMenu(false); listeners.go.forEach((f) => f(b.dataset.go)); })
   );
   $("#btn-quick").addEventListener("click", () => openSection("all"));
 
@@ -263,7 +275,7 @@
   const soundBtn = $("#btn-sound");
   soundBtn.addEventListener("click", () => {
     muted = !muted;
-    soundBtn.textContent = muted ? "🔇" : "🔊";
+    soundBtn.textContent = muted ? "🔇 Sonido: no" : "🔊 Sonido: sí";
     soundBtn.setAttribute("aria-pressed", String(!muted));
   });
 
@@ -294,12 +306,7 @@
     $("#btn-start-list").classList.replace("btn-ghost", "btn-primary");
   }, 20000);
 
-  let hintHidden = false;
-  function hideHint() {
-    if (hintHidden) return;
-    hintHidden = true;
-    setTimeout(() => $("#hint").classList.add("fade"), 2500);
-  }
+  function hideHint() { /* la ayuda ahora vive en la intro y en el mensaje del centro */ }
 
   window.UI = {
     openSection, toast, banner, setScore, sfx, hideHint,

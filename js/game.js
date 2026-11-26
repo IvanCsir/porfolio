@@ -784,7 +784,7 @@ window.addEventListener("keyup", (e) => {
   if (k === " " || k === "spacebar") { e.preventDefault(); releaseCharge(); }
 });
 window.addEventListener("blur", resetInput);
-document.querySelectorAll(".hud-nav button, .toggles button").forEach((b) => b.addEventListener("click", () => b.blur()));
+document.querySelectorAll(".menu button, .quick").forEach((b) => b.addEventListener("click", () => b.blur()));
 
 const kickBtn = document.getElementById("btn-kick");
 kickBtn.addEventListener("pointerdown", (e) => {
@@ -801,12 +801,13 @@ kickBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 const camBtn = document.getElementById("btn-cam");
 function toggleCam() {
   camMode = camMode === "fp" ? "tp" : "fp";
-  camBtn.textContent = camMode === "fp" ? "🎥 3ª persona" : "👀 1ª persona";
+  camBtn.textContent = camMode === "fp" ? "🎥 Cámara en 3ª persona" : "👀 Cámara en 1ª persona";
 }
 camBtn.addEventListener("click", toggleCam);
 
 const nightBtn = document.getElementById("btn-night");
-nightBtn.addEventListener("click", () => { night = !night; nightBtn.textContent = night ? "☀️" : "🌙"; applyLighting(); });
+const nightLabel = () => { nightBtn.textContent = night ? "☀️ Modo día" : "🌙 Modo noche"; };
+nightBtn.addEventListener("click", () => { night = !night; nightLabel(); applyLighting(); });
 
 UI.onVisit((n, total) => {
   crowdTarget = 0.04 + 0.96 * (n / total);
@@ -950,7 +951,7 @@ function drawOverlay(dt) {
   labels = [];
   const items = [
     ...dummies.map((d) => ({ id: d.id, text: UI.labels[d.id], x: d.x, y: d.y, z: DUMMY_H + 0.7 })),
-    ...[-1, 1].map((s) => ({ id: GOAL_SECTION[String(s)], text: `⚽ ${UI.labels[GOAL_SECTION[String(s)]]}`, x: s * HL, y: 0, z: GOAL_H + 0.55 })),
+    ...[-1, 1].map((s) => ({ goal: true, id: GOAL_SECTION[String(s)], text: `⚽ ${UI.labels[GOAL_SECTION[String(s)]]}`, x: s * HL, y: 0, z: GOAL_H + 0.55 })),
   ];
   // los más cercanos eligen lugar primero; los lejanos se corren hacia arriba si se pisan
   const hudBottom = minimap.y - 8;
@@ -961,21 +962,27 @@ function drawOverlay(dt) {
     const vis = UI.isVisited(it.id);
     const p = toScreen(it.x, it.y, it.z);
     if (!p || p.x < -20 || p.x > W + 20) { if (!vis) offscreen.push(it); continue; }
-    if (p.y < hudBottom) continue;
+    // solo los carteles cercanos (los arcos se ven desde más lejos); se desvanecen al alejarse
+    const dist = Math.hypot(it.x - player.x, it.y - player.y), maxD = it.goal ? 64 : 36;
+    if (dist > maxD || p.y < hudBottom) continue;
     const r = measurePill(p.x, p.y, it.text, vis);
+    r.alpha = clamp((maxD - dist) / 10, 0, 1);
     for (let tries = 0; tries < 4 && placed.some((o) => overlaps(r, o)); tries++) r.y -= r.h + 6;
     if (r.y < hudBottom) continue;
     placed.push(r);
     shown.push([r, it, vis]);
   }
   for (const [r, it, vis] of shown.reverse()) {
+    c.globalAlpha = r.alpha;
     drawPill(r, hover === it.id, vis);
+    c.globalAlpha = 1;
     labels.push({ id: it.id, x: r.x, y: r.y, w: r.w, h: r.h + 6 });
   }
 
-  // flechas en el borde hacia las secciones que te faltan y no estás mirando
+  // una flecha en el borde hacia la sección pendiente más cercana que no estás mirando
+  offscreen.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
   const side = { left: 0, right: 0 };
-  for (const it of offscreen) {
+  for (const it of offscreen.slice(0, 1)) {
     const bearing = Math.atan2(it.y - player.y, it.x - player.x);
     const rel = wrapAngle(bearing - player.face);
     const left = rel > 0;
@@ -1105,10 +1112,7 @@ function frame(t) {
 }
 
 /* ---------------- Arranque ---------------- */
-document.getElementById("hint").textContent = TOUCH
-  ? "Arrastrá el dedo: arriba para correr, a los costados para girar · PATEAR: tocá para pasar, mantené para fuerza"
-  : "W / ↑ correr · A D / ← → girar · Espacio patear (mantené para cargar) · Arrastrá con el mouse para mirar · C cambia la cámara";
-if (night) nightBtn.textContent = "☀️";
+nightLabel();
 applyLighting();
 resize();
 updateCamera(0, true);

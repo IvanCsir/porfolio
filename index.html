@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <canvas id="stadium" aria-label="Estadio interactivo: pateá la pelota para abrir las secciones del portfolio. También podés usar el menú de navegación." role="img"></canvas>
+  <canvas id="stadium" aria-label="Estadio interactivo: pateá la pelota para abrir las secciones del portfolio. También podés usar el menú ☰ o el botón "Ver todo sin jugar"." role="img"></canvas>
 
   <header class="hud-top">
     <div class="brand">
@@ -35,35 +35,35 @@
       <button class="quick" id="btn-quick">📄 Ver todo sin jugar</button>
     </div>
 
-    <div class="scoreboard" aria-live="polite">
-      <div class="sb-cell"><span class="sb-label">Goles</span><span class="sb-value" id="sb-goals">0</span></div>
-      <div class="sb-cell"><span class="sb-label">Tiros</span><span class="sb-value" id="sb-shots">0</span></div>
-      <div class="sb-cell"><span class="sb-label">Min</span><span class="sb-value" id="sb-clock">0'</span></div>
-      <div class="sb-progress" title="Secciones visitadas: la tribuna se llena a medida que recorrés el estadio">
-        <span class="sb-label">Tribuna</span>
-        <span class="sb-bar"><span id="sb-fill"></span></span>
-        <span class="sb-count" id="sb-count">0/5</span>
+    <div class="hud-right">
+      <div class="scoreboard" aria-live="polite">
+        <div class="sb-cell"><span class="sb-label">Goles</span><span class="sb-value" id="sb-goals">0</span></div>
+        <div class="sb-cell"><span class="sb-label">Tiros</span><span class="sb-value" id="sb-shots">0</span></div>
+        <div class="sb-cell"><span class="sb-label">Min</span><span class="sb-value" id="sb-clock">0'</span></div>
+        <div class="sb-progress" title="Secciones visitadas: la tribuna se llena a medida que recorrés el estadio">
+          <span class="sb-label">Tribuna</span>
+          <span class="sb-bar"><span id="sb-fill"></span></span>
+          <span class="sb-count" id="sb-count">0/5</span>
+        </div>
       </div>
+      <button class="menu-btn" id="btn-menu" aria-label="Menú" aria-expanded="false" aria-controls="menu">☰</button>
     </div>
 
-    <nav class="hud-nav" aria-label="Secciones">
+    <nav class="menu" id="menu" aria-label="Menú" hidden>
+      <p class="menu-title">Ir a</p>
       <button data-go="about">Sobre mí</button>
       <button data-go="skills">Habilidades</button>
       <button data-go="career">Trayectoria</button>
       <button data-go="projects">Proyectos</button>
       <button data-go="contact">Contacto</button>
+      <hr>
+      <button id="btn-cam" title="Tecla C">🎥 Cámara en 3ª persona</button>
+      <button id="btn-night">🌙 Modo noche</button>
+      <button id="btn-sound" aria-pressed="true">🔊 Sonido: sí</button>
     </nav>
   </header>
-
-  <p class="hint" id="hint"></p>
-
   <button class="kick" id="btn-kick" aria-label="Patear (mantené apretado para patear más fuerte)">PATEAR</button>
 
-  <div class="toggles">
-    <button id="btn-cam" title="Cambiar cámara (C)">🎥 3ª persona</button>
-    <button id="btn-night" title="Prender / apagar las torres de luz">🌙</button>
-    <button id="btn-sound" title="Sonido" aria-pressed="true">🔊</button>
-  </div>
 
   <div class="banner" id="banner" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status"></div>

@@ -95,7 +95,7 @@ window.PORTFOLIO = {
   ],
 
   contact: {
-    email: "ivanfreiberg@email.com",
+    email: "ivanfreiberg@gmail.com",
     links: [
       { label: "GitHub", url: "https://github.com/IvanCsir" },
       { label: "LinkedIn", url: "https://www.linkedin.com/in/iv%C3%A1n-freiberg-65009717a/" },
