@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Portfolio · Estadio interactivo</title>
+  <meta name="description" content="Portfolio interactivo: un estadio jugable. Pateá la pelota para descubrir proyectos, habilidades y contacto.">
+  <meta name="theme-color" content="#0b1a44">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <canvas id="stadium" aria-label="Estadio interactivo: pateá la pelota para abrir las secciones del portfolio. También podés usar el menú de navegación." role="img"></canvas>
+
+  <header class="hud-top">
+    <div class="brand">
+      <span class="brand-name" data-bind="fullName"></span>
+      <span class="brand-role" data-bind="role"></span>
+    </div>
+
+    <div class="scoreboard" aria-live="polite">
+      <div class="sb-cell"><span class="sb-label">Goles</span><span class="sb-value" id="sb-goals">0</span></div>
+      <div class="sb-cell"><span class="sb-label">Tiros</span><span class="sb-value" id="sb-shots">0</span></div>
+      <div class="sb-cell"><span class="sb-label">Min</span><span class="sb-value" id="sb-clock">0'</span></div>
+      <div class="sb-progress" title="Secciones visitadas: la tribuna se llena a medida que recorrés el estadio">
+        <span class="sb-label">Tribuna</span>
+        <span class="sb-bar"><span id="sb-fill"></span></span>
+        <span class="sb-count" id="sb-count">0/5</span>
+      </div>
+    </div>
+
+    <nav class="hud-nav" aria-label="Secciones">
+      <button data-go="about">Sobre mí</button>
+      <button data-go="skills">Habilidades</button>
+      <button data-go="career">Trayectoria</button>
+      <button data-go="projects">Proyectos</button>
+      <button data-go="contact">Contacto</button>
+    </nav>
+  </header>
+
+  <p class="hint" id="hint">Arrastrá la pelota hacia atrás y soltá para patear · Tocá el césped para dar un pase</p>
+
+  <div class="toggles">
+    <button id="btn-list" title="Ver todo como página clásica">☰ Modo lista</button>
+    <button id="btn-night" title="Prender / apagar las torres de luz">🌙</button>
+    <button id="btn-sound" title="Sonido" aria-pressed="true">🔊</button>
+  </div>
+
+  <div class="banner" id="banner" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <div class="intro" id="intro">
+    <div class="intro-card">
+      <p class="intro-kicker">Bienvenido al estadio</p>
+      <h1 class="intro-title" data-bind="fullName"></h1>
+      <p class="intro-role" data-bind="role"></p>
+      <ul class="intro-steps">
+        <li><b>Arrastrá</b> la pelota hacia atrás y soltá para patear. Cuanto más tirás, más fuerte (y más alta) sale.</li>
+        <li><b>Hacé un gol</b> en cada arco o <b>pegale a los muñecos</b> para abrir cada sección.</li>
+        <li>Cada sección que visitás <b>llena la tribuna</b>. ¿Llegás a la vuelta olímpica?</li>
+      </ul>
+      <div class="intro-actions">
+        <button class="btn-primary" id="btn-start">¡Que ruede la pelota! ⚽</button>
+        <button class="btn-ghost" id="btn-start-list">Prefiero la versión clásica</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="panel" id="panel" aria-labelledby="panel-title">
+    <div class="panel-inner">
+      <button class="panel-close" id="panel-close" aria-label="Cerrar">✕</button>
+      <p class="panel-kicker" id="panel-kicker"></p>
+      <h2 class="panel-title" id="panel-title"></h2>
+      <div class="panel-body" id="panel-body"></div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <p style="padding:2rem;color:#fff">Este portfolio necesita JavaScript para entrar a la cancha.</p>
+  </noscript>
+
+  <script src="js/data.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/stadium.js"></script>
+</body>
+</html>
