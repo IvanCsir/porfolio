@@ -21,7 +21,7 @@ window.PORTFOLIO = {
 
   about: {
     paragraphs: [
-      "Soy desarrollador de Mendoza. Me gusta construir productos web que se sientan vivos: rápidos, claros y con algún detalle que te saque una sonrisa.",
+      "Soy Ingeniero en Informática de Mendoza, Argentina. Me gusta construir productos web que se sientan vivos: rápidos, claros y con algún detalle que te saque una sonrisa.",
       "Juego de enganche: conecto diseño, frontend y backend para que la pelota llegue redonda al usuario final.",
     ],
     facts: [
@@ -42,9 +42,9 @@ window.PORTFOLIO = {
   },
 
   career: [
-    { date: "2024 — Hoy", team: "Empresa Actual", role: "Desarrollador Full Stack", result: "Titular", text: "Liderando el desarrollo de productos web de punta a punta." },
-    { date: "2022 — 2024", team: "Otra Empresa", role: "Desarrollador Frontend", result: "Titular", text: "Interfaces en React para miles de usuarios." },
-    { date: "2020 — 2022", team: "Universidad", role: "Estudiante", result: "Inferiores", text: "Formación en sistemas y primeros proyectos." },
+    { date: "2026 — Hoy", team: "Accenture", role: "SW/App/Cloud Tech Support Associate", result: "Titular", text: "Predominan tareas relacionadas con Web Filtering y seguridad de la información." },
+    { date: "2025 — 2025", team: "PxSol", role: "Ingeniero de Automatización", result: "Titular", text: "Automatización de procesos mediante N8n." },
+    { date: "2018 — 2025", team: "Universidad", role: "Estudiante", result: "Inferiores", text: "Formación en informática y primeros proyectos." },
   ],
 
   projects: [
@@ -58,7 +58,7 @@ window.PORTFOLIO = {
     email: "tu@email.com",
     links: [
       { label: "GitHub", url: "https://github.com/" },
-      { label: "LinkedIn", url: "https://www.linkedin.com/" },
+      { label: "LinkedIn", url: "https://www.linkedin.com/in/iv%C3%A1n-freiberg-65009717a/" },
       { label: "CV (PDF)", url: "#" },
     ],
   },
