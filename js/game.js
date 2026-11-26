@@ -784,7 +784,7 @@ window.addEventListener("keyup", (e) => {
   if (k === " " || k === "spacebar") { e.preventDefault(); releaseCharge(); }
 });
 window.addEventListener("blur", resetInput);
-document.querySelectorAll(".menu button, .quick").forEach((b) => b.addEventListener("click", () => b.blur()));
+document.querySelectorAll(".menu button, .toggles button").forEach((b) => b.addEventListener("click", () => b.blur()));
 
 const kickBtn = document.getElementById("btn-kick");
 kickBtn.addEventListener("pointerdown", (e) => {
@@ -801,12 +801,18 @@ kickBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 const camBtn = document.getElementById("btn-cam");
 function toggleCam() {
   camMode = camMode === "fp" ? "tp" : "fp";
-  camBtn.textContent = camMode === "fp" ? "🎥 Cámara en 3ª persona" : "👀 Cámara en 1ª persona";
+  const label = camMode === "fp" ? "Cámara en 3ª persona (tecla C)" : "Cámara en 1ª persona (tecla C)";
+  camBtn.textContent = camMode === "fp" ? "🎥" : "👀";
+  camBtn.title = label; camBtn.setAttribute("aria-label", label);
 }
 camBtn.addEventListener("click", toggleCam);
 
 const nightBtn = document.getElementById("btn-night");
-const nightLabel = () => { nightBtn.textContent = night ? "☀️ Modo día" : "🌙 Modo noche"; };
+const nightLabel = () => {
+  const label = night ? "Modo día" : "Modo noche";
+  nightBtn.textContent = night ? "☀️" : "🌙";
+  nightBtn.title = label; nightBtn.setAttribute("aria-label", label);
+};
 nightBtn.addEventListener("click", () => { night = !night; nightLabel(); applyLighting(); });
 
 UI.onVisit((n, total) => {

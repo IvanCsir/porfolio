@@ -199,10 +199,31 @@ canvas.gl,
 .kick.down { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 #081232, 0 6px 14px rgba(0,0,0,.4); background: radial-gradient(circle at 35% 30%, #ffe08a, var(--gold) 60%, #c99a1a); color: var(--navy); }
 @media (pointer: coarse) { .kick { display: block; } }
 /* ---------- Acceso rápido, carga y contenido oculto ---------- */
+/* Barra de abajo: ver todo de una + cámara, noche y sonido */
+.toggles {
+  position: fixed;
+  left: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+}
+.icon-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25);
+  background: rgba(5, 10, 28, .72);
+  backdrop-filter: blur(6px);
+  font-size: 17px;
+  line-height: 1;
+  transition: background .2s, transform .15s;
+}
+.icon-btn:hover { background: var(--azul); transform: translateY(-1px); }
+.icon-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
 .quick {
-  align-self: flex-start;
-  margin-top: 8px;
-  padding: 7px 13px;
+  padding: 10px 15px;
   border: 0;
   border-radius: 999px;
   background: var(--gold);
@@ -651,7 +672,9 @@ canvas.gl,
 @media (max-width: 600px) {
   .hud-top { padding: calc(10px + env(safe-area-inset-top)) 10px 0; gap: 8px; }
   .brand-role { font-size: 10px; }
-  .quick { font-size: 12px; padding: 6px 11px; }
+  .toggles { left: 10px; gap: 6px; }
+  .quick { font-size: 13px; padding: 10px 13px; }
+  .quick .long { display: none; }
   .scoreboard { gap: 0 10px; padding: 5px 9px 7px; }
   .sb-label { font-size: 9px; letter-spacing: .1em; }
   .sb-value { font-size: 19px; }

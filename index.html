@@ -32,7 +32,6 @@
     <div class="brand">
       <span class="brand-name" data-bind="fullName"></span>
       <span class="brand-role" data-bind="role"></span>
-      <button class="quick" id="btn-quick">📄 Ver todo sin jugar</button>
     </div>
 
     <div class="hud-right">
@@ -56,12 +55,15 @@
       <button data-go="career">Trayectoria</button>
       <button data-go="projects">Proyectos</button>
       <button data-go="contact">Contacto</button>
-      <hr>
-      <button id="btn-cam" title="Tecla C">🎥 Cámara en 3ª persona</button>
-      <button id="btn-night">🌙 Modo noche</button>
-      <button id="btn-sound" aria-pressed="true">🔊 Sonido: sí</button>
     </nav>
   </header>
+  <div class="toggles">
+    <button class="quick" id="btn-quick">📄 Ver todo<span class="long"> sin jugar</span></button>
+    <button class="icon-btn" id="btn-cam" title="Cámara en 3ª persona (tecla C)" aria-label="Cámara en 3ª persona">🎥</button>
+    <button class="icon-btn" id="btn-night" title="Modo noche" aria-label="Modo noche">🌙</button>
+    <button class="icon-btn" id="btn-sound" title="Sonido" aria-label="Sonido" aria-pressed="true">🔊</button>
+  </div>
+
   <button class="kick" id="btn-kick" aria-label="Patear (mantené apretado para patear más fuerte)">PATEAR</button>
 
 

@@ -275,7 +275,8 @@
   const soundBtn = $("#btn-sound");
   soundBtn.addEventListener("click", () => {
     muted = !muted;
-    soundBtn.textContent = muted ? "🔇 Sonido: no" : "🔊 Sonido: sí";
+    soundBtn.textContent = muted ? "🔇" : "🔊";
+    soundBtn.title = muted ? "Sonido apagado" : "Sonido";
     soundBtn.setAttribute("aria-pressed", String(!muted));
   });
 
