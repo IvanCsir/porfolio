@@ -46,6 +46,7 @@
 
   <div class="toggles">
     <button id="btn-list" title="Ver todo como página clásica">☰ Modo lista</button>
+    <button id="btn-cam" title="Cambiar cámara (C)">🎥 3ª persona</button>
     <button id="btn-night" title="Prender / apagar las torres de luz">🌙</button>
     <button id="btn-sound" title="Sonido" aria-pressed="true">🔊</button>
   </div>
@@ -59,7 +60,7 @@
       <h1 class="intro-title" data-bind="fullName"></h1>
       <p class="intro-role" data-bind="role"></p>
       <ul class="intro-steps">
-        <li><b>Sos el 10.</b> Movete con el dedo sobre la cancha (o WASD / flechas en la compu) y llevá la pelota pegada al pie.</li>
+        <li><b>Sos el 10</b> y lo ves con tus ojos. Arrastrá el dedo hacia arriba para correr y a los costados para girar (en la compu: W / flechas y A D). La pelota va pegada al pie.</li>
         <li><b>PATEAR</b> (o Espacio): un toque es un pase; si lo mantenés, sale un remate más fuerte (y más alto).</li>
         <li><b>Hacé un gol</b> en cada arco o <b>pegale a los muñecos</b> para abrir cada sección.</li>
         <li>Cada sección que visitás <b>llena la tribuna</b>. ¿Llegás a la vuelta olímpica?</li>
@@ -86,6 +87,6 @@
 
   <script src="js/data.js"></script>
   <script src="js/ui.js"></script>
-  <script src="js/stadium.js"></script>
+  <script type="module" src="js/game.js"></script>
 </body>
 </html>

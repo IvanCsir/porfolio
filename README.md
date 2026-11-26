@@ -1,12 +1,12 @@
 # Portfolio · Estadio interactivo
 
 Un portfolio jugable inspirado en el Estadio Bautista Gargantini (Independiente Rivadavia, Mendoza).
-El sitio es una cancha en perspectiva dibujada con Canvas. Sos el 10: corrés con la pelota al pie y pateás para descubrir cada sección.
+El sitio es el estadio en 3D (three.js) visto en primera persona: sos el 10, corrés por el césped con la pelota al pie y cada gol o muñeco abre una sección.
 
 **Controles**
-- Celular: apoyá el dedo en la cancha (joystick) para moverte; botón **PATEAR**: tocá para pasar, mantené para cargar el remate.
-- Compu: **WASD / flechas** para correr, **Espacio** para patear (mantené para cargar), click en el césped para ir hasta ahí.
-- Los carteles y el menú de arriba patean solos hacia cada sección.
+- Celular: arrastrá el dedo sobre la pantalla (arriba = correr, costados = girar); botón **PATEAR**: tocá para pasar, mantené para cargar el remate.
+- Compu: **W / ↑** correr, **A D / ← →** girar, **Espacio** patear (mantené para cargar), arrastrá con el mouse para mirar, **C** cambia a tercera persona.
+- El minimapa muestra dónde está cada sección; los carteles y el menú de arriba patean solos hacia cada una.
 
 - **Arco izquierdo** → Proyectos (álbum de figuritas)
 - **Arco derecho** → Contacto (entrada de la boletería)
@@ -34,4 +34,6 @@ y abrí http://localhost:5173. Para publicarlo, sirve tal cual en GitHub Pages, 
 - `index.html` — HUD, intro y panel
 - `css/styles.css` — estilos
 - `js/ui.js` — paneles, marcador, sonidos
-- `js/stadium.js` — cámara en perspectiva, render del estadio y física de la pelota
+- `js/game.js` — escena 3D, cámara en primera persona, controles y física
+- `js/textures.js` — texturas dibujadas con Canvas (tribunas, escudo, carteles, cancha)
+- `js/world.js` — medidas del estadio compartidas
