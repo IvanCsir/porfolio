@@ -17,7 +17,14 @@ El sitio es el estadio en 3D (three.js) visto en primera persona: sos el 10, cor
 ## Editar el contenido
 
 Todo el texto sale de [`js/data.js`](js/data.js): nombre, rol, letras de las tribunas, habilidades, trayectoria, proyectos y contacto.
-Para mostrar una captura en un proyecto agregá `image: "img/mi-proyecto.png"`.
+Para mostrar una captura en un proyecto agregá `image: "assets/mi-proyecto.png"`.
+Los links vacíos o con `#` no se muestran: para sumar el CV, subí `assets/cv.pdf` y poné esa ruta en el link "CV (PDF)".
+`ledPhrases` son las frases que alternan con las habilidades en los carteles LED.
+
+## Compartir el link
+
+`index.html` trae la vista previa para LinkedIn/WhatsApp (`assets/og.png`) apuntando a
+`https://ivancsir.github.io/porfolio/`. Si lo publicás en otra URL, cambiá `og:url` y `og:image`.
 
 ## Correrlo localmente
 

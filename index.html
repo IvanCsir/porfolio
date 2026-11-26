@@ -3,9 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Portfolio · Estadio interactivo</title>
-  <meta name="description" content="Portfolio interactivo: un estadio jugable. Pateá la pelota para descubrir proyectos, habilidades y contacto.">
+  <title>Iván Freiberg · Ingeniero en Informática · Portfolio</title>
+  <meta name="description" content="Portfolio de Iván Freiberg, Ingeniero en Informática de Mendoza. Un estadio en 3D en primera persona: corré con la pelota y hacé goles para ver proyectos, habilidades y contacto.">
   <meta name="theme-color" content="#0b1a44">
+  <link rel="icon" href="assets/escudo-csir.png">
+
+  <!-- Vista previa al compartir el link (LinkedIn, WhatsApp, X). Si cambiás la URL del sitio, actualizá og:url y og:image -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:title" content="Iván Freiberg · Portfolio jugable">
+  <meta property="og:description" content="Ingeniero en Informática de Mendoza. Entrá a la cancha del Gargantini y hacé goles para ver mis proyectos.">
+  <meta property="og:url" content="https://ivancsir.github.io/porfolio/">
+  <meta property="og:image" content="https://ivancsir.github.io/porfolio/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://ivancsir.github.io/porfolio/assets/og.png">
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" as="script" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -18,6 +32,7 @@
     <div class="brand">
       <span class="brand-name" data-bind="fullName"></span>
       <span class="brand-role" data-bind="role"></span>
+      <button class="quick" id="btn-quick">📄 Ver todo sin jugar</button>
     </div>
 
     <div class="scoreboard" aria-live="polite">
@@ -45,7 +60,6 @@
   <button class="kick" id="btn-kick" aria-label="Patear (mantené apretado para patear más fuerte)">PATEAR</button>
 
   <div class="toggles">
-    <button id="btn-list" title="Ver todo como página clásica">☰ Modo lista</button>
     <button id="btn-cam" title="Cambiar cámara (C)">🎥 3ª persona</button>
     <button id="btn-night" title="Prender / apagar las torres de luz">🌙</button>
     <button id="btn-sound" title="Sonido" aria-pressed="true">🔊</button>
@@ -66,7 +80,7 @@
         <li>Cada sección que visitás <b>llena la tribuna</b>. ¿Llegás a la vuelta olímpica?</li>
       </ul>
       <div class="intro-actions">
-        <button class="btn-primary" id="btn-start">¡Que ruede la pelota! ⚽</button>
+        <button class="btn-primary" id="btn-start" disabled>Cargando la cancha…</button>
         <button class="btn-ghost" id="btn-start-list">Prefiero la versión clásica</button>
       </div>
     </div>
@@ -84,6 +98,21 @@
   <noscript>
     <p style="padding:2rem;color:#fff">Este portfolio necesita JavaScript para entrar a la cancha.</p>
   </noscript>
+
+  <!-- Todo el contenido en HTML: lo leen los lectores de pantalla y los buscadores (se completa desde data.js) -->
+  <main id="seo-content" class="visually-hidden" aria-label="Contenido del portfolio"></main>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Iván Freiberg",
+    "jobTitle": "Ingeniero en Informática",
+    "address": { "@type": "PostalAddress", "addressLocality": "Mendoza", "addressCountry": "AR" },
+    "url": "https://ivancsir.github.io/porfolio/",
+    "sameAs": ["https://github.com/IvanCsir", "https://www.linkedin.com/in/iv%C3%A1n-freiberg-65009717a/"]
+  }
+  </script>
 
   <script src="js/data.js"></script>
   <script src="js/ui.js"></script>

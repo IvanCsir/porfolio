@@ -3,6 +3,7 @@
   "use strict";
   const D = window.PORTFOLIO;
   const $ = (s) => document.querySelector(s);
+  const realUrl = (u) => !!u && u !== "#"; // los links sin completar no se muestran
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   document.querySelectorAll("[data-bind]").forEach((el) => { el.textContent = D[el.dataset.bind] || ""; });
@@ -62,7 +63,7 @@
     return `<div class="cards">${D.projects.map((p, i) => {
       const [c1, c2] = CARD_COLORS[i % CARD_COLORS.length];
       const initials = p.title.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-      const links = [p.demo && `<a href="${esc(p.demo)}" target="_blank" rel="noopener">Ver demo ↗</a>`, p.code && `<a href="${esc(p.code)}" target="_blank" rel="noopener">Código ↗</a>`].filter(Boolean).join("");
+      const links = [realUrl(p.demo) && `<a href="${esc(p.demo)}" target="_blank" rel="noopener">Ver demo ↗</a>`, realUrl(p.code) && `<a href="${esc(p.code)}" target="_blank" rel="noopener">Código ↗</a>`].filter(Boolean).join("");
       return `<article class="card">
         <div class="card-art" style="--c1:${c1};--c2:${c2}">${p.image ? `<img src="${esc(p.image)}" alt="">` : esc(initials)}<span class="card-num">#${String(i + 1).padStart(2, "0")}</span></div>
         <div class="card-body">
@@ -82,7 +83,7 @@
         <small>Entrada general · Escribime</small>
         <a class="t-email" href="mailto:${esc(c.email)}">${esc(c.email)}</a>
         <div class="ticket-links">
-          ${c.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}
+          ${c.links.filter((l) => realUrl(l.url)).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}
           <button class="copy-btn" data-copy="${esc(c.email)}">Copiar email</button>
         </div>
       </div>
@@ -253,7 +254,11 @@
   document.querySelectorAll("[data-go]").forEach((b) =>
     b.addEventListener("click", () => listeners.go.forEach((f) => f(b.dataset.go)))
   );
-  $("#btn-list").addEventListener("click", () => openSection("all"));
+  $("#btn-quick").addEventListener("click", () => openSection("all"));
+
+  // Contenido completo en HTML (oculto a la vista): para lectores de pantalla y buscadores
+  $("#seo-content").innerHTML = `<h1>${esc(D.fullName)}</h1><p>${esc(D.role)} · ${esc(D.location)}</p>` +
+    ORDER.map((k) => `<section><h2>${SECTIONS[k].title}</h2>${SECTIONS[k].render()}</section>`).join("");
 
   const soundBtn = $("#btn-sound");
   soundBtn.addEventListener("click", () => {
@@ -270,9 +275,24 @@
     sfx.whistle(true);
     if (thenList) openSection("all");
   }
-  $("#btn-start").addEventListener("click", () => closeIntro(false));
+  const startBtn = $("#btn-start");
+  startBtn.addEventListener("click", () => { if (!startBtn.disabled) closeIntro(false); });
   $("#btn-start-list").addEventListener("click", () => closeIntro(true));
-  $("#btn-start").focus();
+  $("#btn-start-list").focus();
+  // El botón de jugar se habilita cuando el estadio 3D terminó de cargar
+  function stadiumReady() {
+    if (!startBtn.disabled) return;
+    startBtn.disabled = false;
+    startBtn.textContent = "¡Que ruede la pelota! ⚽";
+    if (document.activeElement === $("#btn-start-list") || document.activeElement === document.body) startBtn.focus();
+  }
+  if (window.__stadiumReady) stadiumReady();
+  window.addEventListener("stadium-ready", stadiumReady);
+  setTimeout(() => {
+    if (!startBtn.disabled) return;
+    startBtn.textContent = "No se pudo cargar el estadio 3D";
+    $("#btn-start-list").classList.replace("btn-ghost", "btn-primary");
+  }, 20000);
 
   let hintHidden = false;
   function hideHint() {

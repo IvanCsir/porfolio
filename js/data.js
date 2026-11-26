@@ -47,17 +47,57 @@ window.PORTFOLIO = {
     { date: "2018 — 2025", team: "Universidad", role: "Estudiante", result: "Inferiores", text: "Formación en informática y primeros proyectos." },
   ],
 
+  // demo / code vacíos o "#" no se muestran. Para una captura: image: "assets/mi-proyecto.png"
   projects: [
-    { title: "Proyecto Uno", text: "Una app web que resuelve un problema concreto. Contá qué hiciste y qué impacto tuvo.", tags: ["React", "Node.js"], demo: "#", code: "#" },
-    { title: "Proyecto Dos", text: "Dashboard con datos en tiempo real y una interfaz cuidada.", tags: ["Next.js", "Supabase"], demo: "#", code: "#" },
-    { title: "Proyecto Tres", text: "API y herramientas internas para automatizar procesos.", tags: ["TypeScript", "SQL"], demo: "#", code: "#" },
-    { title: "Este portfolio", text: "Un estadio jugable hecho a mano con Canvas, sin librerías.", tags: ["Canvas", "JavaScript"], demo: "#", code: "#" },
+    {
+      title: "Citaciones Regatas Andino",
+      text: "Web oficial de citaciones del plantel superior de hockey femenino. Lee una planilla de Google Sheets en tiempo real y suma torneo, evaluaciones físicas, estadísticas y un live tracker para el DT. Instalable como PWA.",
+      tags: ["JavaScript", "PWA", "Google Sheets"],
+      demo: "https://psb-regatas-andino.vercel.app",
+      code: "https://github.com/IvanCsir/psb-regatas-andino",
+    },
+    {
+      title: "ClubMember con IA",
+      text: "Trabajo integrador final: sistema de reservas para socios de un club con recomendaciones personalizadas generadas con Google Gemini a partir del historial, y un algoritmo de reglas como respaldo.",
+      tags: ["Django", "React", "Gemini", "JWT"],
+      demo: "",
+      code: "https://github.com/IvanCsir/tif3",
+    },
+    {
+      title: "Análisis de sentimientos",
+      text: "Microservicio que se integra a un CRM y analiza las conversaciones con clientes para detectar sentimiento, intención de compra y urgencia. API REST desplegada en Render.",
+      tags: ["Python", "IA", "API REST"],
+      demo: "",
+      code: "https://github.com/IvanCsir/analisis_sentimientos",
+    },
+    {
+      title: "Cena de Fin de Año",
+      text: "Invitación web para la cena del hockey de Regatas Andino: evento para agendar en el calendario, flyer y confirmación de asistencia con Google Apps Script.",
+      tags: ["HTML", "CSS", "Apps Script"],
+      demo: "",
+      code: "https://github.com/IvanCsir/cena-hockey",
+    },
+    {
+      title: "Este portfolio",
+      text: "El estadio Bautista Gargantini en 3D y en primera persona: corrés con la pelota al pie y cada gol abre una sección. Hecho con three.js y texturas dibujadas a mano en Canvas.",
+      tags: ["three.js", "WebGL", "JavaScript"],
+      demo: "",
+      code: "https://github.com/IvanCsir/porfolio",
+    },
+  ],
+
+  // Frases que alternan con las habilidades en los carteles LED de la cancha
+  ledPhrases: [
+    "INGENIERO EN INFORMÁTICA",
+    "MENDOZA · ARGENTINA",
+    "AUTOMATIZACIÓN · WEB · IA",
+    "¿ARMAMOS ALGO JUNTOS? → CONTACTO",
   ],
 
   contact: {
     email: "ivanfreiberg@email.com",
     links: [
-      { label: "GitHub", url: "https://github.com/" },
+      { label: "GitHub", url: "https://github.com/IvanCsir" },
       { label: "LinkedIn", url: "https://www.linkedin.com/in/iv%C3%A1n-freiberg-65009717a/" },
       { label: "CV (PDF)", url: "#" },
     ],

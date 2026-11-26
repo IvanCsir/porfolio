@@ -113,13 +113,13 @@ export function makeEastTex(crestImg) {
 }
 
 // Carteles publicitarios con las habilidades
-export function makeBoardTex(D, lengthM) {
+export function makeBoardTex(D, lengthM, list) {
   const [c, g] = canvas(Math.min(8192, Math.round(lengthM * 56)), 64);
   const gr = g.createLinearGradient(0, 0, 0, c.height);
   gr.addColorStop(0, "#14275f"); gr.addColorStop(1, "#0a1636");
   g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
   const s = D.skills;
-  const words = [...s.attack, ...s.midfield, ...s.defense, ...s.keeper, ...s.bench];
+  const words = list && list.length ? list : [...s.attack, ...s.midfield, ...s.defense, ...s.keeper, ...s.bench];
   g.font = `40px ${DISPLAY_FONT}`;
   g.textBaseline = "middle";
   const colors = ["#ffffff", "#a9c8ff", "#ffcf4a"];
@@ -189,5 +189,48 @@ export function makeGlowTex() {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, "rgba(255,248,225,1)"); gr.addColorStop(0.25, "rgba(255,240,200,0.5)"); gr.addColorStop(1, "rgba(255,240,200,0)");
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return c;
+}
+
+// Pantalla gigante: muestra un proyecto por vez
+export function makeScreenTex(p, index, total) {
+  const [c, g] = canvas(1024, 512);
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, "#0e1f55"); gr.addColorStop(1, "#060d26");
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+  g.fillStyle = "#1d3f94"; g.fillRect(0, 0, 1024, 70);
+  g.fillStyle = "#ffcf4a"; g.font = `40px ${DISPLAY_FONT}`; g.textBaseline = "middle";
+  g.fillText("PROYECTOS", 36, 37);
+  g.textAlign = "right"; g.fillStyle = "#ffffff";
+  g.fillText(`${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`, 988, 37);
+  g.textAlign = "left";
+  if (p) {
+    g.fillStyle = "#ffffff";
+    fitFont(g, p.title.toUpperCase(), 92, 950);
+    g.fillText(p.title.toUpperCase(), 36, 148);
+    // texto en hasta 3 renglones
+    g.font = "600 30px Archivo, system-ui, sans-serif"; g.fillStyle = "#c9d6f5";
+    const words = p.text.split(/\s+/), linesOut = [];
+    let line = "";
+    for (const w of words) {
+      const t = line ? line + " " + w : w;
+      if (g.measureText(t).width > 950) { linesOut.push(line); line = w; } else line = t;
+    }
+    if (line) linesOut.push(line);
+    linesOut.slice(0, 3).forEach((l, i) => g.fillText(i === 2 && linesOut.length > 3 ? l.replace(/\s*\S*$/, " …") : l, 36, 236 + i * 44));
+    let x = 36;
+    g.font = "800 26px Archivo, system-ui, sans-serif";
+    for (const t of p.tags) {
+      const w = g.measureText(t).width + 32;
+      g.fillStyle = "#ffcf4a"; g.beginPath(); g.roundRect(x, 384, w, 44, 22); g.fill();
+      g.fillStyle = "#0b1a44"; g.fillText(t, x + 16, 407);
+      x += w + 12;
+    }
+  }
+  g.fillStyle = "rgba(255,255,255,0.55)"; g.font = "600 24px Archivo, system-ui, sans-serif";
+  g.fillText("⚽ Hacé un gol en este arco para ver todos", 36, 478);
+  // textura de LED
+  g.fillStyle = "rgba(0,0,0,0.18)";
+  for (let y = 0; y < 512; y += 4) g.fillRect(0, y, 1024, 1);
   return c;
 }

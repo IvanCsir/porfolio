@@ -7,7 +7,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { HL, HW, GOAL_HALF, GOAL_H, GOAL_D, BALL_R, BOARD_X, BOARD_Y, BOARD_H, GRAV, clamp, rng } from "./world.js";
 import {
   PITCH_EXTENT, makePitchTex, makeNorthTex, makeEastTex, makeBoardTex,
-  makePlainSeats, makeRoofTex, makeBallTex, makeBlobTex, makeGlowTex,
+  makePlainSeats, makeRoofTex, makeBallTex, makeBlobTex, makeGlowTex, makeScreenTex,
 } from "./textures.js";
 
 const D = window.PORTFOLIO;
@@ -189,6 +189,41 @@ for (const [A, B, t] of boardSpecs) {
   const off = (p) => p.clone().sub(n);
   quad(A, B, C, Dd, new THREE.MeshLambertMaterial({ map: t, side: THREE.FrontSide }));
   quad(off(B), off(A), off(Dd), off(C), new THREE.MeshLambertMaterial({ color: 0x0b1530, side: THREE.FrontSide }));
+}
+
+// Pantalla gigante arriba de la cabecera oeste, detrás del arco de Proyectos: los va mostrando de a uno
+const screenTex = canvasTex(makeScreenTex(D.projects[0], 0, D.projects.length));
+quad(V3(-71, -11, 21.5), V3(-71, 11, 21.5), V3(-71, 11, 11), V3(-71, -11, 11), new THREE.MeshBasicMaterial({ map: screenTex, side: THREE.FrontSide }));
+{
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.6, 23, 11.6), lambert({ color: 0x0b1530 }));
+  frame.position.set(-71.35, 0, 16.25);
+  scene.add(frame);
+  const steel = lambert({ color: 0x59627a });
+  for (const y of [-8, 8]) pole(V3(-71.5, y, 0), V3(-71.5, y, 11), 0.35, steel);
+}
+let screenIdx = 0, screenAt = 0;
+// Carteles LED: alternan entre habilidades y frases
+const boardImgs = {};
+function buildBoardImages() {
+  boardImgs.skillsL = makeBoardTex(D, 113); boardImgs.skillsS = makeBoardTex(D, 74);
+  boardImgs.phraseL = makeBoardTex(D, 113, D.ledPhrases); boardImgs.phraseS = makeBoardTex(D, 74, D.ledPhrases);
+}
+buildBoardImages();
+let ledPhrase = false, ledAt = 0;
+function rotateDisplays() {
+  if (now - screenAt > 6 && D.projects.length > 1) {
+    screenAt = now;
+    screenIdx = (screenIdx + 1) % D.projects.length;
+    screenTex.image = makeScreenTex(D.projects[screenIdx], screenIdx, D.projects.length);
+    screenTex.needsUpdate = true;
+  }
+  if (now - ledAt > 8 && D.ledPhrases && D.ledPhrases.length) {
+    ledAt = now;
+    ledPhrase = !ledPhrase;
+    tex.boardLong.image = ledPhrase ? boardImgs.phraseL : boardImgs.skillsL;
+    tex.boardShort.image = ledPhrase ? boardImgs.phraseS : boardImgs.skillsS;
+    tex.boardLong.needsUpdate = tex.boardShort.needsUpdate = true;
+  }
 }
 
 // Banderines del córner
@@ -700,6 +735,7 @@ overlay.addEventListener("pointerdown", (e) => {
   if (UI.isPanelOpen()) return;
   const pt = pointerPos(e);
   const lab = hitLabel(pt);
+  if (lab && lab.turnTo !== undefined) { player.face = lab.turnTo; hasMoved = true; return; } // girar hacia esa sección
   if (lab) { autoShoot(lab.id); return; }
   try { overlay.setPointerCapture(e.pointerId); } catch { /* no pasa nada */ }
   if (e.pointerType !== "mouse") {
@@ -819,26 +855,34 @@ function updateCamera(dt, snap) {
 }
 
 /* ---------------- Capa 2D: carteles, minimapa, joystick, confetti ---------------- */
-function pill(x, y, text, id, active, visited) {
+// Cartel flotante: primero se mide (para acomodarlo sin pisar otros) y después se dibuja
+function measurePill(x, y, text, visited) {
+  octx.font = "700 13px Archivo, system-ui, sans-serif";
+  const label = visited ? `✓ ${text}` : text;
+  const w = octx.measureText(label).width + 22, h = 26;
+  const cx = clamp(x, w / 2 + 6, W - w / 2 - 6);
+  return { label, ax: x, ay: y, x: Math.round(cx - w / 2), y: Math.round(y - h - 6), w, h };
+}
+function drawPill(r, active, visited) {
   const c = octx;
   c.font = "700 13px Archivo, system-ui, sans-serif";
-  const label = visited ? `✓ ${text}` : text;
-  const w = c.measureText(label).width + 22, h = 26;
-  const ax = x;
-  x = clamp(x, w / 2 + 6, W - w / 2 - 6);
-  const bx = Math.round(x - w / 2), by = Math.round(y - h);
   c.fillStyle = active ? "#ffcf4a" : visited ? "#0b1a44" : "#ffffff";
   c.shadowColor = "rgba(0,0,0,0.35)"; c.shadowBlur = 10; c.shadowOffsetY = 3;
-  c.beginPath(); c.roundRect(bx, by, w, h, 13); c.fill();
+  c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, 13); c.fill();
   c.shadowColor = "transparent";
-  const tx = clamp(ax, bx + 10, bx + w - 10);
-  c.beginPath(); c.moveTo(tx - 6, by + h); c.lineTo(tx + 6, by + h); c.lineTo(tx, by + h + 6); c.fill();
+  const tx = clamp(r.ax, r.x + 10, r.x + r.w - 10);
+  if (r.ay - (r.y + r.h) > 8) { // si se movió para no pisar otro, una línea lo une con su objetivo
+    c.strokeStyle = c.fillStyle; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(tx, r.y + r.h); c.lineTo(r.ax, r.ay); c.stroke();
+  } else {
+    c.beginPath(); c.moveTo(tx - 6, r.y + r.h); c.lineTo(tx + 6, r.y + r.h); c.lineTo(tx, r.y + r.h + 6); c.fill();
+  }
   c.fillStyle = active || !visited ? "#0b1a44" : "#ffffff";
   c.textAlign = "center"; c.textBaseline = "middle";
-  c.fillText(label, x, by + h / 2 + 1);
-  labels.push({ id, x: bx, y: by, w, h: h + 6 });
+  c.fillText(r.label, r.x + r.w / 2, r.y + r.h / 2 + 1);
 }
-
+const overlaps = (a, b) => a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 4 && b.y < a.y + a.h + 4;
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const minimap = { x: 0, y: 0, w: 0, h: 0 };
 function layoutMinimap() {
   const hud = document.querySelector(".hud-top").getBoundingClientRect();
@@ -908,13 +952,46 @@ function drawOverlay(dt) {
     ...dummies.map((d) => ({ id: d.id, text: UI.labels[d.id], x: d.x, y: d.y, z: DUMMY_H + 0.7 })),
     ...[-1, 1].map((s) => ({ id: GOAL_SECTION[String(s)], text: `⚽ ${UI.labels[GOAL_SECTION[String(s)]]}`, x: s * HL, y: 0, z: GOAL_H + 0.55 })),
   ];
-  // los más lejanos primero
-  items.sort((a, b) => Math.hypot(b.x - player.x, b.y - player.y) - Math.hypot(a.x - player.x, a.y - player.y));
+  // los más cercanos eligen lugar primero; los lejanos se corren hacia arriba si se pisan
+  const hudBottom = minimap.y - 8;
+  const placed = [{ x: minimap.x - 6, y: minimap.y - 6, w: minimap.w + 12, h: minimap.h + 12 }];
+  const shown = [], offscreen = [];
+  items.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
   for (const it of items) {
+    const vis = UI.isVisited(it.id);
     const p = toScreen(it.x, it.y, it.z);
-    if (p && p.y > 40) pill(p.x, p.y, it.text, it.id, hover === it.id, UI.isVisited(it.id));
+    if (!p || p.x < -20 || p.x > W + 20) { if (!vis) offscreen.push(it); continue; }
+    if (p.y < hudBottom) continue;
+    const r = measurePill(p.x, p.y, it.text, vis);
+    for (let tries = 0; tries < 4 && placed.some((o) => overlaps(r, o)); tries++) r.y -= r.h + 6;
+    if (r.y < hudBottom) continue;
+    placed.push(r);
+    shown.push([r, it, vis]);
+  }
+  for (const [r, it, vis] of shown.reverse()) {
+    drawPill(r, hover === it.id, vis);
+    labels.push({ id: it.id, x: r.x, y: r.y, w: r.w, h: r.h + 6 });
   }
 
+  // flechas en el borde hacia las secciones que te faltan y no estás mirando
+  const side = { left: 0, right: 0 };
+  for (const it of offscreen) {
+    const bearing = Math.atan2(it.y - player.y, it.x - player.x);
+    const rel = wrapAngle(bearing - player.face);
+    const left = rel > 0;
+    const k = left ? side.left++ : side.right++;
+    const text = left ? `◀ ${UI.labels[it.id]}` : `${UI.labels[it.id]} ▶`;
+    c.font = "800 13px Archivo, system-ui, sans-serif";
+    const w = c.measureText(text).width + 20, h = 28;
+    const x = left ? 8 : W - w - 8, y = H * 0.42 + k * (h + 8);
+    c.fillStyle = "rgba(255,207,74,0.95)";
+    c.shadowColor = "rgba(0,0,0,0.35)"; c.shadowBlur = 8;
+    c.beginPath(); c.roundRect(x, y, w, h, 14); c.fill();
+    c.shadowColor = "transparent";
+    c.fillStyle = "#0b1a44"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(text, x + w / 2, y + h / 2 + 1);
+    labels.push({ id: it.id, x, y, w, h, turnTo: bearing });
+  }
   // potencia del remate
   if (input.charging) {
     const w = Math.min(220, W * 0.5), x = (W - w) / 2, y = H - (TOUCH ? 150 : 70);
@@ -958,9 +1035,29 @@ function resize() {
   layoutMinimap();
 }
 
+// Calidad automática: si el teléfono no llega a ~40 FPS, bajamos la resolución
+const perf = { t: 0, frames: 0, level: 0 };
+function trackPerformance(raw) {
+  if (perf.level >= 2 || UI.isPanelOpen() || document.hidden || raw > 0.5) return;
+  perf.t += raw; perf.frames++;
+  if (perf.t < 3) return;
+  const fps = perf.frames / perf.t;
+  perf.t = 0; perf.frames = 0;
+  if (fps >= 40) return;
+  perf.level++;
+  const base = Math.min(window.devicePixelRatio || 1, 1.75);
+  renderer.setPixelRatio(perf.level === 1 ? Math.min(base, 1) : 0.75);
+  if (perf.level === 2) fanHeads.visible = false;
+  renderer.setSize(W, H);
+}
+
+let ready = false;
 let last = performance.now(), acc = 0;
 function frame(t) {
-  const dt = Math.min(0.25, (t - last) / 1000);
+  const raw = (t - last) / 1000;
+  const dt = Math.min(0.25, raw);
+  trackPerformance(raw);
+  rotateDisplays();
   last = t; now = t / 1000;
   if (UI.isPanelOpen() && (joy.id !== null || input.keys.size || input.charging || drag)) resetInput();
   if (input.charging) input.charge = Math.min(1, input.charge + dt / 1.1);
@@ -1003,6 +1100,7 @@ function frame(t) {
   updateCamera(dt, false);
   renderer.render(scene, camera);
   drawOverlay(dt);
+  if (!ready) { ready = true; window.__stadiumReady = true; window.dispatchEvent(new Event("stadium-ready")); }
   requestAnimationFrame(frame);
 }
 
@@ -1024,10 +1122,12 @@ crestImg.src = "assets/escudo-csir.png";
 if (document.fonts && document.fonts.load) {
   Promise.all([document.fonts.load(`100px Anton`), document.fonts.load(`700 13px Archivo`)]).then(() => {
     tex.north.image = makeNorthTex(D); tex.north.needsUpdate = true;
-    tex.boardLong.image = makeBoardTex(D, 113); tex.boardLong.needsUpdate = true;
-    tex.boardShort.image = makeBoardTex(D, 74); tex.boardShort.needsUpdate = true;
+    buildBoardImages();
+    tex.boardLong.image = ledPhrase ? boardImgs.phraseL : boardImgs.skillsL; tex.boardLong.needsUpdate = true;
+    tex.boardShort.image = ledPhrase ? boardImgs.phraseS : boardImgs.skillsS; tex.boardShort.needsUpdate = true;
+    screenTex.image = makeScreenTex(D.projects[screenIdx], screenIdx, D.projects.length); screenTex.needsUpdate = true;
   }).catch(() => {});
 }
 void eastMat;
 
-if (location.search.includes("debug")) window.__game = { player, ball, joy, input, camera, doKick, get possession() { return possession; } };
+if (location.search.includes("debug")) window.__game = { player, ball, joy, input, camera, renderer, scene, doKick, get possession() { return possession; } };
