@@ -14,6 +14,8 @@
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let W = 0, H = 0, DPR = 1;
+  let BQ = 1; // resolución del fondo pre-renderizado (más alta para poder hacer zoom sin que se pixele)
+  const TOUCH = matchMedia("(pointer: coarse)").matches;
   let night = (() => { const h = new Date().getHours(); return h >= 20 || h < 7; })();
 
   /* ---------------- Constantes de la cancha ---------------- */
@@ -112,12 +114,12 @@
         // promedio de los dos triángulos del paralelogramo para repartir el error de perspectiva
         const ex = ((p10.x - p00.x) + (p11.x - p01.x)) / 2, ey = ((p10.y - p00.y) + (p11.y - p01.y)) / 2;
         const fx = ((p01.x - p00.x) + (p11.x - p10.x)) / 2, fy = ((p01.y - p00.y) + (p11.y - p10.y)) / 2;
-        c.setTransform((DPR * ex) / cw, (DPR * ey) / cw, (DPR * fx) / ch, (DPR * fy) / ch, DPR * p00.x, DPR * p00.y);
+        c.setTransform((BQ * ex) / cw, (BQ * ey) / cw, (BQ * fx) / ch, (BQ * fy) / ch, BQ * p00.x, BQ * p00.y);
         const sw = Math.min(cw + 2, tw - i * cw), sh = Math.min(ch + 2, th - j * ch);
         c.drawImage(tex, i * cw, j * ch, sw, sh, 0, 0, sw, sh);
       }
     }
-    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    c.setTransform(BQ, 0, 0, BQ, 0, 0);
   }
 
   function poly(c, pts, fill, stroke, lw = 1) {
@@ -523,7 +525,7 @@
 
   function renderStatic() {
     const c = bgx;
-    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    c.setTransform(BQ, 0, 0, BQ, 0, 0);
     c.imageSmoothingQuality = "high";
     lamps = [];
     const hy = horizonY();
@@ -626,15 +628,37 @@
 
   /* ---------------- Objetos dinámicos ---------------- */
   const ball = { x: START.x, y: START.y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, dirx: 1, diry: 0, state: "play", netSide: 0, auto: null, shot: null };
+  const PLAYER_START = { x: START.x - 3, y: START.y };
+  const player = { x: PLAYER_START.x, y: PLAYER_START.y, vx: 0, vy: 0, face: 0, run: 0, kickAnim: 0 };
+  const PLAYER_H = 1.8, PLAYER_VIS = 2.2, PLAYER_R = 0.45;
+  const DUMMY_VIS_H = DUMMY_H * 1.6;
   const dummies = [
     { id: "about", x: -24, y: 12, wob: 0, wobV: 0, last: -9 },
     { id: "skills", x: 0, y: 20, wob: 0, wobV: 0, last: -9 },
     { id: "career", x: 24, y: 12, wob: 0, wobV: 0, last: -9 },
   ];
   const GOAL_SECTION = { "-1": "projects", "1": "contact" };
-  let goals = 0, shots = 0, hasKicked = false, labels = [], aim = null, hover = null, now = 0;
-  let pendingOlympic = false;
+  let goals = 0, shots = 0, labels = [], hover = null, now = 0;
+  let possession = false, kickCd = 0, hasDribbled = false, hasKicked = false;
+  let pendingOlympic = false, passMarker = null;
 
+  /* ---------------- Vista: zoom que sigue al jugador ---------------- */
+  const view = { z: 1, fx: 0, fy: 0, ox: 0, oy: 0 };
+  function viewZoom() { return cam.portrait ? 3.2 : W < 1100 ? 1.7 : 1.5; }
+  function updateView(dt, snap) {
+    view.z = viewZoom();
+    const pull = possession ? 0 : 0.35;
+    const p = project(V(player.x + (ball.x - player.x) * pull, player.y + (ball.y - player.y) * pull, 1));
+    const k = snap ? 1 : 1 - Math.exp(-dt * 4);
+    view.fx += (p.x - view.fx) * k;
+    view.fy += (p.y - view.fy) * k;
+    view.ox = clamp(W / 2 - view.z * view.fx, W - view.z * W, 0);
+    view.oy = clamp(H * 0.6 - view.z * view.fy, H - view.z * H, 0);
+  }
+  const toScreen = (p) => ({ x: view.ox + view.z * p.x, y: view.oy + view.z * p.y });
+  const toBase = (pt) => ({ x: (pt.x - view.ox) / view.z, y: (pt.y - view.oy) / view.z });
+
+  /* ---------------- Dibujo de objetos ---------------- */
   function drawGoal(c, s) {
     const x0 = s * HL, xb = s * (HL + GOAL_D), xt = s * (HL + GOAL_D * 0.7), zt = GOAL_H * 0.92;
     const gh = GOAL_HALF;
@@ -653,10 +677,10 @@
       line3(c, [V(x0, -gh, Math.min(z, GOAL_H)), V(xx, -gh, z)]);
       line3(c, [V(x0, gh, Math.min(z, GOAL_H)), V(xx, gh, z)]);
     }
-    c.strokeStyle = "rgba(255,255,255,0.38)"; c.lineWidth = 0.8; c.stroke();
+    c.strokeStyle = "rgba(255,255,255,0.38)"; c.lineWidth = 0.8 / view.z; c.stroke();
     const sc = project(V(x0, 0, 1)).s;
     c.beginPath(); line3(c, [A, B, Cc, Dd]);
-    c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(2, 0.18 * sc); c.lineCap = "round"; c.lineJoin = "round"; c.stroke();
+    c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(2 / view.z, 0.18 * sc); c.lineCap = "round"; c.lineJoin = "round"; c.stroke();
     c.lineCap = "butt";
   }
 
@@ -666,13 +690,13 @@
       const a = (i / 40) * Math.PI * 2, p = project(V(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.02));
       i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y);
     }
-    c.strokeStyle = color; c.lineWidth = lw;
-    c.setLineDash(dash || []); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = color; c.lineWidth = lw / view.z;
+    c.setLineDash(dash ? dash.map((v) => v / view.z) : []); c.stroke(); c.setLineDash([]);
   }
 
   function drawDummy(c, d) {
-    const p = project(V(d.x, d.y, 0)), top = project(V(d.x, d.y, DUMMY_H));
-    const h = p.y - top.y, w = 1.25 * p.s * DUMMY_R * 1.3;
+    const p = project(V(d.x, d.y, 0));
+    const h = DUMMY_VIS_H * p.s, w = h * 0.42;
     c.fillStyle = "rgba(0,0,0,0.28)";
     c.beginPath(); c.ellipse(p.x, p.y, w * 0.7, w * 0.25, 0, 0, Math.PI * 2); c.fill();
     c.save();
@@ -695,7 +719,7 @@
   function drawBall(c) {
     const b = ball;
     const p = project(V(b.x, b.y, b.z + BALL_R * BALL_VIS));
-    const r = Math.max(6, BALL_R * p.s * BALL_VIS);
+    const r = Math.max(5 / view.z, BALL_R * p.s * BALL_VIS);
     const g = c.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, r * 0.1, p.x, p.y, r);
     g.addColorStop(0, "#ffffff"); g.addColorStop(0.7, "#e9ebf0"); g.addColorStop(1, "#a7adbb");
     c.fillStyle = g;
@@ -715,64 +739,110 @@
       c.fill();
     }
     c.restore();
-    c.strokeStyle = "rgba(10,20,50,0.35)"; c.lineWidth = 1;
+    c.strokeStyle = "rgba(10,20,50,0.35)"; c.lineWidth = 1 / view.z;
     c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.stroke();
-    return { p, r };
   }
 
-  function drawBallShadow(c) {
-    const p = project(V(ball.x, ball.y, 0));
-    const r = Math.max(6, BALL_R * p.s * BALL_VIS);
-    c.fillStyle = `rgba(0,0,0,${0.35 / (1 + ball.z * 0.35)})`;
-    c.beginPath(); c.ellipse(p.x, p.y, r * (1.05 + ball.z * 0.06), r * 0.42, 0, 0, Math.PI * 2); c.fill();
+  function drawShadow(c, x, y, rw, alpha) {
+    const p = project(V(x, y, 0));
+    const r = Math.max(4 / view.z, rw * p.s);
+    c.fillStyle = `rgba(0,0,0,${alpha})`;
+    c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.4, 0, 0, Math.PI * 2); c.fill();
+  }
+
+  // Jugador con la camiseta azul: piernas y brazos animados según la carrera
+  function drawPlayer(c) {
+    const pl = player;
+    const base = project(V(pl.x, pl.y, 0));
+    const h = PLAYER_H * PLAYER_VIS * base.s, w = h * 0.34; // de pie, a escala del suelo (la cámara alta lo achataría)
+    const fx = Math.cos(pl.face), fy = Math.sin(pl.face);
+    const ahead = project(V(pl.x + fx, pl.y + fy, 0));
+    const sdx = ahead.x - base.x, sdy = ahead.y - base.y;
+    const side = Math.abs(sdx) > 1e-3 ? Math.sign(sdx) : 1;      // hacia dónde mira en pantalla
+    const away = sdy < -Math.abs(sdx) * 0.6;                       // de espaldas a la cámara
+    const speed = Math.hypot(pl.vx, pl.vy);
+    const sw = Math.sin(pl.run * Math.PI * 2) * Math.min(1, speed / 6);
+    c.save();
+    c.translate(base.x, base.y);
+    c.lineCap = "round";
+    // piernas
+    const hipY = -h * 0.47, legW = w * 0.3;
+    const legs = [[-w * 0.18, sw], [w * 0.18, -sw]];
+    legs.forEach(([lx, s], i) => {
+      let footX = lx + s * w * 0.55 * side, footY = 0;
+      if (pl.kickAnim > 0 && i === 1) { footX = lx + side * w * 0.9; footY = -h * 0.12; }
+      c.strokeStyle = "#1d3f94"; c.lineWidth = legW;
+      c.beginPath(); c.moveTo(lx, hipY + h * 0.12); c.lineTo(footX, footY - h * 0.02); c.stroke();
+      c.strokeStyle = "#f4f6fa"; c.lineWidth = legW * 1.15;
+      c.beginPath(); c.moveTo(lx, hipY); c.lineTo(lx + (footX - lx) * 0.3, hipY + h * 0.12); c.stroke();
+      c.fillStyle = "#111827";
+      c.beginPath(); c.ellipse(footX + side * legW * 0.3, footY - h * 0.015, legW * 0.75, legW * 0.4, 0, 0, Math.PI * 2); c.fill();
+    });
+    // brazos
+    c.strokeStyle = "#e8bd96"; c.lineWidth = w * 0.2;
+    [[-1, -sw], [1, sw]].forEach(([sx, s]) => {
+      c.beginPath(); c.moveTo(sx * w * 0.42, -h * 0.78); c.lineTo(sx * w * 0.5 + s * w * 0.35 * side, -h * 0.56); c.stroke();
+    });
+    // torso
+    const g = c.createLinearGradient(-w / 2, 0, w / 2, 0);
+    g.addColorStop(0, "#2a56c6"); g.addColorStop(1, "#13275e");
+    c.fillStyle = g;
+    c.beginPath(); c.roundRect(-w / 2, -h * 0.84, w, h * 0.4, w * 0.22); c.fill();
+    c.fillStyle = "rgba(255,255,255,0.9)";
+    c.fillRect(-w / 2, -h * 0.84 + h * 0.06, w, h * 0.035);
+    if (away) {
+      c.fillStyle = "#ffffff";
+      c.font = `${Math.round(h * 0.17)}px ${DISPLAY_FONT}`;
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText("10", 0, -h * 0.62);
+    }
+    // cabeza
+    c.fillStyle = "#e8bd96";
+    c.beginPath(); c.arc(side * w * 0.04, -h * 0.92, w * 0.3, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#2b1d14";
+    c.beginPath();
+    if (away) c.arc(side * w * 0.04, -h * 0.93, w * 0.31, 0, Math.PI * 2);
+    else c.arc(side * w * 0.04 - side * w * 0.06, -h * 0.96, w * 0.28, Math.PI, Math.PI * 2);
+    c.fill();
+    c.restore();
   }
 
   function pill(c, x, y, text, id, active, visited) {
     c.font = "700 13px Archivo, system-ui, sans-serif";
     const label = visited ? `✓ ${text}` : text;
     const w = c.measureText(label).width + 22, h = 26;
+    const ax = x;
+    x = clamp(x, w / 2 + 6, W - w / 2 - 6); // que no se corte en los bordes de la pantalla
     const bx = Math.round(x - w / 2), by = Math.round(y - h);
     c.fillStyle = active ? "#ffcf4a" : visited ? "#0b1a44" : "#ffffff";
     c.shadowColor = "rgba(0,0,0,0.35)"; c.shadowBlur = 10; c.shadowOffsetY = 3;
     c.beginPath(); c.roundRect(bx, by, w, h, 13); c.fill();
     c.shadowColor = "transparent";
-    c.beginPath(); c.moveTo(x - 6, by + h); c.lineTo(x + 6, by + h); c.lineTo(x, by + h + 6); c.fill();
+    const tx = clamp(ax, bx + 10, bx + w - 10);
+    c.beginPath(); c.moveTo(tx - 6, by + h); c.lineTo(tx + 6, by + h); c.lineTo(tx, by + h + 6); c.fill();
     c.fillStyle = active ? "#0b1a44" : visited ? "#ffffff" : "#0b1a44";
     c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(label, x, by + h / 2 + 1);
     labels.push({ id, x: bx, y: by, w, h: h + 6 });
   }
 
-  function drawAim(c) {
-    if (!aim || !aim.cur) return;
-    const { dir, power } = aimVector();
-    if (power < 0.04) return;
-    const L = 3 + power * 20;
-    const start = V(ball.x + dir.x * 1.2, ball.y + dir.y * 1.2, 0.05);
-    const end = V(ball.x + dir.x * L, ball.y + dir.y * L, 0.05);
-    const color = power < 0.5 ? "#ffffff" : power < 0.8 ? "#ffcf4a" : "#ff6b4a";
-    const ps = project(start), pe = project(end);
-    const pw = project(V(end.x - dir.y * 1.4, end.y + dir.x * 1.4, 0.05)), pw2 = project(V(end.x + dir.y * 1.4, end.y - dir.x * 1.4, 0.05));
-    const tip = project(V(end.x + dir.x * 2.4, end.y + dir.y * 2.4, 0.05));
-    c.strokeStyle = color; c.lineWidth = Math.max(3, 0.45 * pe.s); c.lineCap = "round";
+  // Flecha en el césped: hacia dónde va a salir el remate y con cuánta fuerza
+  function drawKickArrow(c) {
+    if (!possession && !input.charging) return;
+    const power = input.charging ? input.charge : 0;
+    const { x: dx, y: dy } = kickDir(power);
+    const L = 2.5 + power * 18;
+    const sx = player.x + dx * 2.2, sy = player.y + dy * 2.2;
+    const end = V(sx + dx * L, sy + dy * L, 0.05);
+    const color = power < 0.5 ? "rgba(255,255,255,0.85)" : power < 0.8 ? "#ffcf4a" : "#ff6b4a";
+    const ps = project(V(sx, sy, 0.05)), pe = project(end);
+    const pw = project(V(end.x - dy * 1.2, end.y + dx * 1.2, 0.05)), pw2 = project(V(end.x + dy * 1.2, end.y - dx * 1.2, 0.05));
+    const tip = project(V(end.x + dx * 2, end.y + dy * 2, 0.05));
+    c.strokeStyle = color; c.fillStyle = color; c.lineCap = "round";
+    c.lineWidth = Math.max(2.5 / view.z, 0.4 * pe.s);
     c.beginPath(); c.moveTo(ps.x, ps.y); c.lineTo(pe.x, pe.y); c.stroke();
-    c.fillStyle = color;
     c.beginPath(); c.moveTo(pw.x, pw.y); c.lineTo(tip.x, tip.y); c.lineTo(pw2.x, pw2.y); c.closePath(); c.fill();
     c.lineCap = "butt";
-    // banda elástica hasta el puntero
-    const bp = project(V(ball.x, ball.y, BALL_R));
-    c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = 1.5; c.setLineDash([4, 4]);
-    c.beginPath(); c.moveTo(bp.x, bp.y); c.lineTo(aim.sx, aim.sy); c.stroke(); c.setLineDash([]);
-    // medidor de potencia
-    const r = Math.max(14, BALL_R * bp.s + 9);
-    c.lineWidth = 4; c.strokeStyle = "rgba(0,0,0,0.35)";
-    c.beginPath(); c.arc(bp.x, bp.y, r, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = color;
-    c.beginPath(); c.arc(bp.x, bp.y, r, -Math.PI / 2, -Math.PI / 2 + power * Math.PI * 2); c.stroke();
-    if (power > 0.8) {
-      c.font = "700 12px Archivo, system-ui, sans-serif"; c.textAlign = "center"; c.fillStyle = color;
-      c.fillText("¡Va alta!", bp.x, bp.y - r - 8);
-    }
   }
 
   /* ---------------- Confetti ---------------- */
@@ -797,7 +867,7 @@
     c.globalAlpha = 1;
   }
 
-  /* ---------------- Física ---------------- */
+  /* ---------------- Física de la pelota ---------------- */
   function rollDistance(v0) { return v0 / ROLL_K - (ROLL_C / (ROLL_K * ROLL_K)) * Math.log(1 + (ROLL_K * v0) / ROLL_C); }
   function rollSpeed(dist) {
     let lo = 0, hi = 90;
@@ -817,6 +887,7 @@
 
   function placeBall(x, y) {
     Object.assign(ball, { x, y, z: 5, vx: 0, vy: 0, vz: 0, state: "play", auto: null, shot: null });
+    possession = false;
   }
 
   function physics(dt) {
@@ -859,7 +930,7 @@
         if (ay < GOAL_HALF - BALL_R * 0.6 && cz < GOAL_H - BALL_R * 0.4) { scoreGoal(s); return; }
         if (Math.abs(ay - GOAL_HALF) < BALL_R + 0.12 && cz < GOAL_H + BALL_R * 0.5) {
           b.x = s * (HL - 0.05); b.vx = -b.vx * 0.6; b.vy += (ay > GOAL_HALF ? 1 : -1) * Math.sign(cy) * 3;
-          UI.sfx.post(); UI.toast("¡Palo! 😱"); b.shot = null; b.auto = null;
+          UI.sfx.post(); UI.toast("¡Palo! 😱"); b.shot = null; b.auto = null; possession = false; kickCd = 0.5;
         } else if (ay < GOAL_HALF && Math.abs(cz - GOAL_H) < BALL_R + 0.12) {
           b.x = s * (HL - 0.05); b.vx = -b.vx * 0.55; b.vz = cz > GOAL_H ? Math.abs(b.vz) + 2 : -Math.abs(b.vz);
           UI.sfx.post(); UI.toast("¡Travesaño! 😱"); b.shot = null; b.auto = null;
@@ -876,7 +947,7 @@
       }
     }
 
-    const fast = Math.hypot(b.vx, b.vy) > 6;
+    const fast = Math.hypot(b.vx, b.vy) > 6 && !possession;
     if (Math.abs(b.x) > BOARD_X - BALL_R) { b.x = Math.sign(b.x) * (BOARD_X - BALL_R); b.vx = -b.vx * 0.5; if (fast) UI.sfx.thud(); }
     if (Math.abs(b.y) > BOARD_Y - BALL_R) { b.y = Math.sign(b.y) * (BOARD_Y - BALL_R); b.vy = -b.vy * 0.5; if (fast) UI.sfx.thud(); }
 
@@ -888,8 +959,9 @@
       b.x = d.x + nx * min; b.y = d.y + ny * min;
       const vn = b.vx * nx + b.vy * ny, speed = Math.hypot(b.vx, b.vy);
       if (vn < 0) { b.vx -= 1.55 * vn * nx; b.vy -= 1.55 * vn * ny; }
+      if (possession) { possession = false; kickCd = 0.6; b.vx += nx * 4; b.vy += ny * 4; }
       d.wobV += (-nx * cam.r.x - ny * cam.r.y) * Math.min(speed, 30) * 0.12;
-      if (now - d.last > 1.5 && (speed > 2.5 || b.auto === d.id)) {
+      if (now - d.last > 3 && (speed > 2.5 || b.auto === d.id)) {
         d.last = now;
         UI.sfx.thud();
         UI.toast(`¡Le pegaste a «${UI.labels[d.id]}»!`);
@@ -910,6 +982,7 @@
     b.state = "net"; b.netSide = s;
     b.vx *= 0.35; b.vy *= 0.5;
     b.auto = null; b.shot = null;
+    possession = false;
     goals++;
     UI.setScore(goals, shots);
     UI.banner("¡GOOOL!");
@@ -922,14 +995,141 @@
   }
 
   function respawn() {
-    if (ball.state === "net") placeBall(START.x, START.y);
+    if (ball.state !== "net") return;
+    placeBall(START.x, START.y);
+    Object.assign(player, { x: PLAYER_START.x, y: PLAYER_START.y, vx: 0, vy: 0, face: 0 });
+    kickCd = 0.3;
   }
 
-  /* ---------------- Tiros automáticos (menú) ---------------- */
+  /* ---------------- Jugador ---------------- */
+  const input = { keys: new Set(), charging: false, charge: 0, moveTarget: null };
+  const joy = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
+  const JOY_R = 48;
+
+  function forwardDir() { return norm(V(cam.f.x, cam.f.y, 0)); }
+  // pantalla (derecha, abajo) → dirección en el césped, relativa a la cámara
+  function screenToWorldDir(ix, iy) {
+    const h = forwardDir();
+    return { x: cam.r.x * ix - h.x * iy, y: cam.r.y * ix - h.y * iy };
+  }
+
+  function updatePlayer(dt) {
+    const pl = player;
+    let ix = joy.dx, iy = joy.dy;
+    const k = input.keys;
+    if (k.has("arrowleft") || k.has("a")) ix -= 1;
+    if (k.has("arrowright") || k.has("d")) ix += 1;
+    if (k.has("arrowup") || k.has("w")) iy -= 1;
+    if (k.has("arrowdown") || k.has("s")) iy += 1;
+    let { x: wx, y: wy } = screenToWorldDir(ix, iy);
+    let mag = Math.hypot(wx, wy);
+    if (mag > 0.05) input.moveTarget = null;
+    else if (input.moveTarget) {
+      const dx = input.moveTarget.x - pl.x, dy = input.moveTarget.y - pl.y, dist = Math.hypot(dx, dy);
+      if (dist < 0.8) input.moveTarget = null;
+      else { const m = Math.min(1, dist / 3); wx = (dx / dist) * m; wy = (dy / dist) * m; mag = m; }
+    }
+    if (mag > 1) { wx /= mag; wy /= mag; }
+    const maxV = possession ? 9.5 : 11;
+    const a = 1 - Math.exp(-dt * 9);
+    pl.vx += (wx * maxV - pl.vx) * a;
+    pl.vy += (wy * maxV - pl.vy) * a;
+    pl.x += pl.vx * dt; pl.y += pl.vy * dt;
+
+    // límites: carteles, arcos y muñecos
+    pl.x = clamp(pl.x, -BOARD_X + 0.8, BOARD_X - 0.8);
+    pl.y = clamp(pl.y, -BOARD_Y + 0.8, BOARD_Y - 0.8);
+    if (Math.abs(pl.x) > HL - 0.3 && Math.abs(pl.y) < GOAL_HALF + 0.5) pl.x = Math.sign(pl.x) * (HL - 0.3);
+    for (const d of dummies) {
+      const dx = pl.x - d.x, dy = pl.y - d.y, dist = Math.hypot(dx, dy), min = DUMMY_R + PLAYER_R;
+      if (dist < min && dist > 0) { pl.x = d.x + (dx / dist) * min; pl.y = d.y + (dy / dist) * min; }
+    }
+
+    const speed = Math.hypot(pl.vx, pl.vy);
+    if (speed > 0.6) {
+      const target = Math.atan2(pl.vy, pl.vx);
+      let diff = target - pl.face;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      pl.face += diff * Math.min(1, dt * 14);
+    }
+    pl.run += speed * dt * 0.28;
+    pl.kickAnim = Math.max(0, pl.kickAnim - dt);
+  }
+
+  function updatePossession(dt) {
+    kickCd = Math.max(0, kickCd - dt);
+    const b = ball, pl = player;
+    if (b.state !== "play") { possession = false; return; }
+    const d = Math.hypot(b.x - pl.x, b.y - pl.y);
+    if (!possession && kickCd <= 0 && !b.auto && b.z < 0.7 && d < 2.1) {
+      if (Math.hypot(b.vx - pl.vx, b.vy - pl.vy) < 24) {
+        possession = true; b.shot = null;
+        if (!hasDribbled) { hasDribbled = true; UI.hideHint(); }
+      }
+    }
+    if (!possession) return;
+    if (d > 4.5) { possession = false; return; }
+    const fx = Math.cos(pl.face), fy = Math.sin(pl.face);
+    const tx = pl.x + fx * 1.35, ty = pl.y + fy * 1.35;
+    b.vx = pl.vx + (tx - b.x) * 12;
+    b.vy = pl.vy + (ty - b.y) * 12;
+    if (b.z > 0.02) b.vz = Math.min(b.vz, 0);
+  }
+
+  // dirección del remate, con una ayuda suave hacia el arco si apuntás cerca
+  function kickDir(power) {
+    let dx = Math.cos(player.face), dy = Math.sin(player.face);
+    if (power > 0.25) {
+      for (const s of [-1, 1]) {
+        const toLine = s * HL - ball.x;
+        if (s * toLine <= 0.5 || Math.abs(toLine) > 50 || s * dx <= 0.15) continue;
+        // dónde cruzaría la línea de gol y, si pasa cerca, lo metemos adentro respetando el palo elegido
+        const yCross = ball.y + (dy / dx) * toLine;
+        if (Math.abs(yCross) > GOAL_HALF + 12) continue;
+        const ty = clamp(yCross, -GOAL_HALF * 0.65, GOAL_HALF * 0.65);
+        const gx = s * (HL + 0.5) - ball.x, gy = ty - ball.y, l = Math.hypot(gx, gy);
+        dx = gx / l; dy = gy / l;
+      }
+    }
+    return { x: dx, y: dy };
+  }
+
+  function doKick(power) {
+    const b = ball, pl = player;
+    const d = Math.hypot(b.x - pl.x, b.y - pl.y);
+    if (b.state !== "play" || (!possession && !(d < 2.8 && b.z < 1.2))) return;
+    possession = false; kickCd = 0.45;
+    const dir = kickDir(power);
+    const speed = 12 + power * 32;
+    const vz = power > 0.5 ? (power - 0.5) * 20 : power > 0.3 ? 1.5 : 0;
+    b.auto = null;
+    if (power >= 0.25) { b.shot = { t: now }; shots++; UI.setScore(goals, shots); }
+    else b.shot = null;
+    kick(dir.x * speed + pl.vx * 0.25, dir.y * speed + pl.vy * 0.25, vz, power);
+    pl.kickAnim = 0.25;
+  }
+
+  function startCharge() {
+    if (UI.isPanelOpen() || input.charging) return;
+    input.charging = true; input.charge = 0;
+  }
+  function releaseCharge() {
+    if (!input.charging) return;
+    input.charging = false;
+    doKick(Math.max(0.15, input.charge));
+    input.charge = 0;
+  }
+  function resetInput() {
+    input.keys.clear(); input.charging = false; input.charge = 0; input.moveTarget = null;
+    joy.id = null; joy.dx = joy.dy = 0;
+  }
+
+  /* ---------------- Tiros automáticos (menú y carteles) ---------------- */
   function autoShoot(id) {
     if (UI.isPanelOpen()) return;
     if (reduceMotion) { UI.openSection(id); return; }
     const b = ball;
+    possession = false; kickCd = 1.2;
     let delay = 0;
     const isGoal = id === "projects" || id === "contact";
     if (b.state === "net" || b.z > 1.5) { placeBall(START.x, START.y); delay = 650; }
@@ -948,6 +1148,7 @@
       const dx = tx - b.x, dy = ty - b.y, dist = Math.hypot(dx, dy);
       const v = rollSpeed(dist) + (isGoal ? 10 : 6);
       b.auto = id;
+      possession = false; kickCd = 1.2;
       kick((dx / dist) * v, (dy / dist) * v, 0, 0.6);
       if (isGoal) { shots++; UI.setScore(goals, shots); }
     }, delay);
@@ -959,28 +1160,15 @@
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
-  function ballScreen() {
-    const p = project(V(ball.x, ball.y, ball.z + BALL_R * BALL_VIS));
-    return { x: p.x, y: p.y, r: Math.max(6, BALL_R * p.s * BALL_VIS) };
-  }
   function hitLabel(pt) {
     return labels.find((l) => pt.x >= l.x && pt.x <= l.x + l.w && pt.y >= l.y && pt.y <= l.y + l.h);
   }
-  function hitDummy(pt) {
+  function hitDummy(bp) {
     return dummies.find((d) => {
-      const p = project(V(d.x, d.y, 0)), t = project(V(d.x, d.y, DUMMY_H));
-      const w = Math.max(14, DUMMY_R * 2 * p.s);
-      return pt.x > p.x - w / 2 && pt.x < p.x + w / 2 && pt.y > t.y - 8 && pt.y < p.y + 4;
+      const p = project(V(d.x, d.y, 0)), ty = p.y - DUMMY_VIS_H * p.s;
+      const w = Math.max(14 / view.z, DUMMY_R * 2 * p.s);
+      return bp.x > p.x - w / 2 && bp.x < p.x + w / 2 && bp.y > ty - 8 / view.z && bp.y < p.y + 4 / view.z;
     });
-  }
-  function onBall(pt) {
-    const bs = ballScreen();
-    return Math.hypot(pt.x - bs.x, pt.y - bs.y) < Math.max(bs.r * 1.8, 28);
-  }
-  function aimVector() {
-    const pull = V(ball.x - aim.cur.x, ball.y - aim.cur.y, 0);
-    const len = Math.hypot(pull.x, pull.y);
-    return { dir: len > 0 ? V(pull.x / len, pull.y / len, 0) : V(1, 0, 0), power: clamp(len / 20, 0, 1) };
   }
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -988,61 +1176,68 @@
     const pt = pointerPos(e);
     const lab = hitLabel(pt);
     if (lab) { autoShoot(lab.id); return; }
-    if (ball.state === "play" && ball.z < 1.2 && onBall(pt)) {
-      aim = { sx: pt.x, sy: pt.y, cur: unproject(pt.x, pt.y) };
-      canvas.setPointerCapture(e.pointerId);
-      canvas.style.cursor = "grabbing";
+    if (e.pointerType !== "mouse") {
+      // joystick flotante donde apoyás el dedo
+      if (joy.id !== null) return;
+      joy.id = e.pointerId; joy.ox = pt.x; joy.oy = pt.y; joy.dx = joy.dy = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* sin captura igual funciona */ }
+      UI.hideHint();
       return;
     }
-    const d = hitDummy(pt);
+    const bp = toBase(pt);
+    const d = hitDummy(bp);
     if (d) { autoShoot(d.id); return; }
-    // pase al punto tocado
-    const P = unproject(pt.x, pt.y);
-    if (!P || ball.state !== "play" || ball.z > 0.6) return;
-    const tx = clamp(P.x, -BOARD_X + 1, BOARD_X - 1), ty = clamp(P.y, -BOARD_Y + 1, BOARD_Y - 1);
-    const dx = tx - ball.x, dy = ty - ball.y, dist = Math.hypot(dx, dy);
-    if (dist < 0.5) return;
-    const v = rollSpeed(dist) * 1.02;
-    ball.shot = null; ball.auto = null;
-    kick((dx / dist) * v, (dy / dist) * v, 0, 0.3);
-    passMarker = { x: tx, y: ty, t: 1 };
+    const P = unproject(bp.x, bp.y);
+    if (!P) return;
+    input.moveTarget = { x: clamp(P.x, -BOARD_X + 1, BOARD_X - 1), y: clamp(P.y, -BOARD_Y + 1, BOARD_Y - 1) };
+    passMarker = { x: input.moveTarget.x, y: input.moveTarget.y, t: 1 };
   });
-
-  let passMarker = null;
 
   canvas.addEventListener("pointermove", (e) => {
     const pt = pointerPos(e);
-    if (aim) {
-      aim.sx = pt.x; aim.sy = pt.y;
-      const P = unproject(pt.x, pt.y);
-      if (P) aim.cur = P;
+    if (e.pointerId === joy.id) {
+      let dx = pt.x - joy.ox, dy = pt.y - joy.oy;
+      const l = Math.hypot(dx, dy);
+      if (l > JOY_R) { joy.ox += (dx / l) * (l - JOY_R); joy.oy += (dy / l) * (l - JOY_R); dx = pt.x - joy.ox; dy = pt.y - joy.oy; }
+      joy.dx = dx / JOY_R; joy.dy = dy / JOY_R;
       return;
     }
-    if (UI.isPanelOpen()) return;
-    const lab = hitLabel(pt), d = hitDummy(pt);
+    if (e.pointerType !== "mouse" || UI.isPanelOpen()) return;
+    const lab = hitLabel(pt), d = hitDummy(toBase(pt));
     hover = lab ? lab.id : d ? d.id : null;
-    canvas.style.cursor = hover ? "pointer" : onBall(pt) && ball.state === "play" ? "grab" : "crosshair";
+    canvas.style.cursor = hover ? "pointer" : "crosshair";
   });
+  const endJoy = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.dx = joy.dy = 0; } };
+  canvas.addEventListener("pointerup", endJoy);
+  canvas.addEventListener("pointercancel", endJoy);
 
-  function releaseAim() {
-    if (!aim) return;
-    const a = aim; aim = null;
-    canvas.style.cursor = "crosshair";
-    if (!a.cur) return;
-    aim = a;
-    const { dir, power } = aimVector();
-    aim = null;
-    if (power < 0.06) return;
-    const speed = 10 + power * 34;
-    const vz = power > 0.5 ? (power - 0.5) * 20 : 0;
-    ball.auto = null;
-    ball.shot = { t: now };
-    shots++;
-    UI.setScore(goals, shots);
-    kick(dir.x * speed, dir.y * speed, vz, power);
-  }
-  canvas.addEventListener("pointerup", releaseAim);
-  canvas.addEventListener("pointercancel", () => { aim = null; });
+  const KEYS = ["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"];
+  window.addEventListener("keydown", (e) => {
+    if (UI.isPanelOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (KEYS.includes(k)) { input.keys.add(k); e.preventDefault(); UI.hideHint(); }
+    else if (k === " " || k === "spacebar") { e.preventDefault(); if (!e.repeat) startCharge(); }
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    input.keys.delete(k);
+    if (k === " " || k === "spacebar") { e.preventDefault(); releaseCharge(); }
+  });
+  window.addEventListener("blur", resetInput);
+  // que los botones del menú no se queden con el foco (si no, Espacio los vuelve a apretar)
+  document.querySelectorAll(".hud-nav button, .toggles button").forEach((b) => b.addEventListener("click", () => b.blur()));
+
+  const kickBtn = document.getElementById("btn-kick");
+  kickBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    try { kickBtn.setPointerCapture(e.pointerId); } catch { /* sin captura igual funciona */ }
+    kickBtn.classList.add("down");
+    startCharge();
+  });
+  const kickUp = () => { kickBtn.classList.remove("down"); releaseCharge(); };
+  kickBtn.addEventListener("pointerup", kickUp);
+  kickBtn.addEventListener("pointercancel", kickUp);
+  kickBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 
   document.getElementById("btn-night").addEventListener("click", () => {
     night = !night;
@@ -1071,30 +1266,42 @@
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
     DPR = Math.min(window.devicePixelRatio || 1, 2);
-    for (const c of [canvas, bg]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     setCamera();
+    BQ = Math.min(5, DPR * viewZoom());
+    bg.width = Math.round(W * BQ); bg.height = Math.round(H * BQ);
     renderStatic();
     projectFans();
+    updateView(0, true);
   }
 
   let last = performance.now(), acc = 0;
   function frame(t) {
     const dt = Math.min(0.5, (t - last) / 1000);
     last = t; now = t / 1000;
+    if (UI.isPanelOpen() && (joy.id !== null || input.keys.size || input.charging || input.moveTarget)) resetInput();
+    if (input.charging) input.charge = Math.min(1, input.charge + dt / 1.1);
     acc += dt;
-    while (acc >= 1 / 120) { physics(1 / 120); acc -= 1 / 120; }
+    while (acc >= 1 / 120) {
+      updatePlayer(1 / 120);
+      updatePossession(1 / 120);
+      physics(1 / 120);
+      acc -= 1 / 120;
+    }
     const sdt = Math.min(dt, 1 / 30);
     for (const d of dummies) { d.wobV += (-d.wob * 70 - d.wobV * 5) * sdt; d.wob += d.wobV * sdt; }
     crowdLevel += (crowdTarget - crowdLevel) * Math.min(1, dt * 1.5);
     celebrate = Math.max(0, celebrate - dt);
+    updateView(dt, false);
     draw(dt);
     requestAnimationFrame(frame);
   }
 
   function draw(dt) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const z = view.z;
+    ctx.setTransform((DPR * z) / BQ, 0, 0, (DPR * z) / BQ, DPR * view.ox, DPR * view.oy);
     ctx.drawImage(bg, 0, 0);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * view.ox, DPR * view.oy);
     drawFans(now);
 
     // marcas en el césped
@@ -1106,41 +1313,57 @@
     if (passMarker) {
       passMarker.t -= dt * 1.2;
       if (passMarker.t <= 0) passMarker = null;
-      else groundRing(ctx, passMarker.x, passMarker.y, 1.5 + (1 - passMarker.t) * 2, `rgba(255,255,255,${passMarker.t})`, 2);
+      else groundRing(ctx, passMarker.x, passMarker.y, 1.2 + (1 - passMarker.t) * 1.5, `rgba(255,255,255,${passMarker.t})`, 2);
     }
-    if (!hasKicked && ball.state === "play") groundRing(ctx, ball.x, ball.y, 2 + pulse * 1.2, `rgba(255,255,255,${0.9 - pulse * 0.6})`, 2.5);
-    drawAim(ctx);
-    drawBallShadow(ctx);
+    if (!hasDribbled && ball.state === "play") groundRing(ctx, ball.x, ball.y, 1.8 + pulse, `rgba(255,255,255,${0.9 - pulse * 0.6})`, 2.5);
+    if (input.charging) groundRing(ctx, player.x, player.y, 1.2 + input.charge * 0.6, input.charge < 0.5 ? "#ffffff" : input.charge < 0.8 ? "#ffcf4a" : "#ff6b4a", 3);
+    drawKickArrow(ctx);
+    drawShadow(ctx, ball.x, ball.y, BALL_R * BALL_VIS * (1.05 + ball.z * 0.06), 0.35 / (1 + ball.z * 0.35));
+    drawShadow(ctx, player.x, player.y, 0.6 * PLAYER_VIS, 0.3);
 
     const objs = [];
     for (const s of [-1, 1]) objs.push({ d: project(V(s * (HL + GOAL_D * 0.4), 0, 1)).d, draw: () => drawGoal(ctx, s) });
     for (const d of dummies) objs.push({ d: project(V(d.x, d.y, 1)).d, draw: () => drawDummy(ctx, d) });
-    const bd = project(V(ball.x, ball.y, ball.z + BALL_R * BALL_VIS)).d + (ball.state === "net" ? 3 : 0);
+    objs.push({ d: project(V(player.x, player.y, 1)).d, draw: () => drawPlayer(ctx) });
+    const bd = project(V(ball.x, ball.y, ball.z + BALL_R)).d + (ball.state === "net" ? 3 : 0);
     objs.push({ d: bd, draw: () => drawBall(ctx) });
     objs.sort((a, b) => b.d - a.d).forEach((o) => o.draw());
 
+    // capa de interfaz, en coordenadas de pantalla
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     labels = [];
     for (const d of dummies) {
-      const p = project(V(d.x, d.y, DUMMY_H + 0.9));
+      const b0 = project(V(d.x, d.y, 0)), p = toScreen({ x: b0.x, y: b0.y - (DUMMY_VIS_H + 0.7) * b0.s });
       pill(ctx, p.x, p.y, UI.labels[d.id], d.id, hover === d.id, UI.isVisited(d.id));
     }
     for (const s of [-1, 1]) {
       const id = GOAL_SECTION[String(s)];
-      const p = project(V(s * (HL + GOAL_D * 0.4), 0, GOAL_H + 1.6));
+      const p = toScreen(project(V(s * (HL + GOAL_D * 0.4), 0, GOAL_H + 1.6)));
       pill(ctx, p.x, p.y, `⚽ ${UI.labels[id]}`, id, hover === id, UI.isVisited(id));
     }
     if (!hasKicked && ball.state === "play") {
-      const bs = ballScreen();
+      const msg = !hasDribbled ? "¡Andá a buscar la pelota!" : TOUCH ? "¡Ahora tocá PATEAR!" : "¡Ahora apretá ESPACIO!";
+      const b0 = project(V(player.x, player.y, 0)), p = toScreen({ x: b0.x, y: b0.y - (PLAYER_H * PLAYER_VIS + 0.5) * b0.s });
       ctx.font = "800 13px Archivo, system-ui, sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "#ffffff"; ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 6;
-      ctx.fillText("¡Arrastrame hacia atrás!", bs.x, bs.y + bs.r + 26 + pulse * 3);
+      ctx.fillStyle = "#ffffff"; ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = 6;
+      ctx.fillText(msg, p.x, p.y - 4 - pulse * 3);
       ctx.shadowColor = "transparent";
+    }
+    if (joy.id !== null) {
+      ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(joy.ox, joy.oy, JOY_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath(); ctx.arc(joy.ox + joy.dx * JOY_R, joy.oy + joy.dy * JOY_R, 22, 0, Math.PI * 2); ctx.fill();
     }
     drawConfetti(ctx, dt);
   }
 
   if (night) document.getElementById("btn-night").textContent = "☀️";
+  document.getElementById("hint").textContent = TOUCH
+    ? "Apoyá el dedo en la cancha para mover al jugador · PATEAR: tocá para pasar, mantené para fuerza"
+    : "WASD / flechas para correr · Espacio para patear (mantené para cargar) · Click en el césped para ir ahí";
+  if (location.search.includes("debug")) window.__game = { player, ball, view, input, joy, project, toScreen, doKick, get possession() { return possession; } };
   buildTextures();
   resize();
   window.addEventListener("resize", resize);

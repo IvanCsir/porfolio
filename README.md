@@ -1,7 +1,12 @@
 # Portfolio · Estadio interactivo
 
 Un portfolio jugable inspirado en el Estadio Bautista Gargantini (Independiente Rivadavia, Mendoza).
-El sitio es una cancha en perspectiva dibujada con Canvas: pateás la pelota para descubrir cada sección.
+El sitio es una cancha en perspectiva dibujada con Canvas. Sos el 10: corrés con la pelota al pie y pateás para descubrir cada sección.
+
+**Controles**
+- Celular: apoyá el dedo en la cancha (joystick) para moverte; botón **PATEAR**: tocá para pasar, mantené para cargar el remate.
+- Compu: **WASD / flechas** para correr, **Espacio** para patear (mantené para cargar), click en el césped para ir hasta ahí.
+- Los carteles y el menú de arriba patean solos hacia cada sección.
 
 - **Arco izquierdo** → Proyectos (álbum de figuritas)
 - **Arco derecho** → Contacto (entrada de la boletería)

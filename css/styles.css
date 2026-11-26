@@ -176,6 +176,42 @@ button { font: inherit; color: inherit; cursor: pointer; }
   z-index: 5;
 }
 
+/* ---------- Botón PATEAR (solo pantallas táctiles) ---------- */
+.kick {
+  display: none;
+  position: fixed;
+  right: 18px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: radial-gradient(circle at 35% 30%, #3a64d8, var(--azul) 55%, var(--navy));
+  color: #fff;
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: .04em;
+  box-shadow: 0 6px 0 #081232, 0 12px 24px rgba(0,0,0,.4);
+  z-index: 6;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.kick.down { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 #081232, 0 6px 14px rgba(0,0,0,.4); background: radial-gradient(circle at 35% 30%, #ffe08a, var(--gold) 60%, #c99a1a); color: var(--navy); }
+
+@media (pointer: coarse) {
+  .kick { display: block; }
+  .toggles { left: 12px; right: auto; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .toggles button { padding: 6px 10px; font-size: 12px; }
+  body .hint {
+    left: 12px; right: 120px; transform: none; width: auto;
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    white-space: normal; text-align: left; border-radius: 12px; font-size: 12px;
+  }
+}
+
 /* ---------- Banner / toast ---------- */
 .banner {
   position: fixed;
